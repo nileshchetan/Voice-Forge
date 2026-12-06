@@ -56,6 +56,11 @@ import { blendEmotionProsody } from '../shared/validation';
 import { validateEmotionCompatibility } from '../shared/emotionEngine';
 import { apiClient } from '../services/apiClient';
 import {
+  createStaticOfflineHealth,
+  getConfiguredApiBaseUrl,
+  setConfiguredApiBaseUrl,
+} from '../utils/apiConfig';
+import {
   deleteAudioHistoryFromFirestore,
   deletePresetFromFirestore,
   loadUserAudioHistory,
@@ -80,6 +85,8 @@ interface StudioContextValue {
   setDemoMode: (enabled: boolean) => void;
 
   // Backend & Hardware
+  apiBaseUrl: string;
+  saveApiBaseUrl: (url: string) => Promise<void>;
   health: BackendHealth | null;
   timeoutMs: number;
   setTimeoutMs: (ms: number) => void;
@@ -209,6 +216,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [activeNav, setActiveNav] = useState<NavSection>('dashboard');
   const [demoMode, setDemoMode] = useState<boolean>(false);
 
+  const [apiBaseUrl, setApiBaseUrlState] = useState<string>(() => getConfiguredApiBaseUrl());
   const [health, setHealth] = useState<BackendHealth | null>(null);
   const [timeoutMs, setTimeoutMs] = useState<number>(15000);
   const [hardware, setHardware] = useState<HardwareTelemetry | null>(null);
@@ -329,9 +337,44 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setJobs(j.jobs);
       setPresets(p.presets);
     } catch (err) {
-      console.error('Failed to refresh backend state:', err);
+      const msg = err instanceof Error ? err.message : undefined;
+      setHealth(createStaticOfflineHealth(msg));
+      setHardware(null);
+      setEngines(ENGINE_CATALOG.map((e) => ({ ...e, status: 'offline' })));
+      setLiveVoices([]);
+      setModels(
+        INITIAL_MODEL_REGISTRY.map((m) => ({
+          ...m,
+          installStatus: 'not_installed',
+          loadStatus: 'unloaded',
+        }))
+      );
     }
   }, []);
+
+  const saveApiBaseUrl = useCallback(
+    async (rawUrl: string) => {
+      try {
+        const normalized = setConfiguredApiBaseUrl(rawUrl);
+        setApiBaseUrlState(normalized);
+        await refreshBackendState();
+        pushNotice(
+          'info',
+          normalized ? 'API Server URL Saved' : 'Same-Origin API Mode Restored',
+          normalized
+            ? `Connecting to ${normalized}.`
+            : 'Using the current host origin for /api requests.'
+        );
+      } catch (err) {
+        pushNotice(
+          'error',
+          'Invalid API Server URL',
+          err instanceof Error ? err.message : 'Enter a valid http:// or https:// URL.'
+        );
+      }
+    },
+    [refreshBackendState, pushNotice]
+  );
 
   const rescanVoices = useCallback(async () => {
     try {
@@ -414,26 +457,38 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
   const testBackendConnection = useCallback(
     async (customTimeout?: number) => {
-      const result = await apiClient.testBackend(customTimeout ?? timeoutMs);
-      setHealth(result);
-      setTimeoutMs(result.timeoutMs);
-      await refreshBackendState();
-      if (result.pythonEngine === 'online') {
-        pushNotice('success', 'Python GPU Engine Connected', `Connected (${result.engineVersion}) in ${result.latencyMs ?? 0}ms.`);
-      } else if (result.cloudEngine === 'online') {
-        pushNotice(
-          'info',
-          'Cloud Neural Active · Local Python GPU Offline',
-          'Built-in VoiceForge Neural Cloud is online for instant TTS, voice re-synthesis, and dialogue rendering. Optional local Python GPU host is currently disconnected.'
-        );
-      } else {
+      try {
+        const result = await apiClient.testBackend(customTimeout ?? timeoutMs);
+        setHealth(result);
+        setTimeoutMs(result.timeoutMs);
+        await refreshBackendState();
+        if (result.pythonEngine === 'online') {
+          pushNotice('success', 'Python GPU Engine Connected', `Connected (${result.engineVersion}) in ${result.latencyMs ?? 0}ms.`);
+        } else if (result.cloudEngine === 'online') {
+          pushNotice(
+            'info',
+            'Cloud Neural Active · Local Python GPU Offline',
+            'Built-in VoiceForge Neural Cloud is online for instant TTS, voice re-synthesis, and dialogue rendering. Optional local Python GPU host is currently disconnected.'
+          );
+        } else {
+          pushNotice(
+            'warning',
+            'AI Backend Offline',
+            result.error || 'No active speech synthesis backend detected.'
+          );
+        }
+        return result;
+      } catch (err) {
+        const offlineHealth = createStaticOfflineHealth(err instanceof Error ? err.message : undefined);
+        setHealth(offlineHealth);
+        setHardware(null);
         pushNotice(
           'warning',
           'AI Backend Offline',
-          result.error || 'No active speech synthesis backend detected.'
+          offlineHealth.error || 'Unable to reach the VoiceForge Node.js API server.'
         );
+        return offlineHealth;
       }
-      return result;
     },
     [timeoutMs, refreshBackendState, pushNotice]
   );
@@ -1221,6 +1276,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         setActiveNav,
         demoMode,
         setDemoMode,
+        apiBaseUrl,
+        saveApiBaseUrl,
         health,
         timeoutMs,
         setTimeoutMs,

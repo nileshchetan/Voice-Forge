@@ -343,7 +343,7 @@ export interface ProcessingJob {
 }
 
 export interface BackendHealth {
-  nodeServer: 'online';
+  nodeServer: 'online' | 'offline';
   cloudEngine: 'online' | 'offline';
   pythonEngine: 'online' | 'offline';
   pythonEngineConfigured: boolean;

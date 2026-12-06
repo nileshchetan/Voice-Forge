@@ -15,6 +15,8 @@ import type { AudioChannels, AudioFormat, BitDepth } from '../shared/types';
 
 export function SettingsPage() {
   const {
+    apiBaseUrl,
+    saveApiBaseUrl,
     health,
     timeoutMs,
     setTimeoutMs,
@@ -30,6 +32,8 @@ export function SettingsPage() {
   const { user, signInWithGoogle, signOutUser, authError } = useAuth();
 
   const [testing, setTesting] = useState(false);
+  const [apiUrlInput, setApiUrlInput] = useState(apiBaseUrl);
+  const [savingApiUrl, setSavingApiUrl] = useState(false);
 
   const handleTest = async () => {
     setTesting(true);
@@ -37,6 +41,16 @@ export function SettingsPage() {
       await testBackendConnection(timeoutMs);
     } finally {
       setTesting(false);
+    }
+  };
+
+  const handleSaveApiUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingApiUrl(true);
+    try {
+      await saveApiBaseUrl(apiUrlInput);
+    } finally {
+      setSavingApiUrl(false);
     }
   };
 
@@ -164,9 +178,40 @@ export function SettingsPage() {
           </div>
         </div>
 
+        <form onSubmit={handleSaveApiUrl} className="studio-well rounded-lg p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="settings-api-url" className="text-xs font-medium text-[#F8FAFC]">
+              Remote VoiceForge API Server URL <span className="text-[#9CA3AF] font-normal">(Optional — for GitHub Pages / static hosting)</span>
+            </label>
+            <span className="text-[11px] font-mono text-[#9CA3AF]">
+              {apiBaseUrl ? 'Custom Server' : 'Same-Origin (/api)'}
+            </span>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              id="settings-api-url"
+              type="url"
+              value={apiUrlInput}
+              onChange={(e) => setApiUrlInput(e.target.value)}
+              placeholder="https://your-voiceforge-server.example.com (leave blank for same-origin)"
+              className="flex-1 bg-[#0E1014] border border-[#262B36] rounded-lg px-3 py-2 text-xs font-mono text-[#F8FAFC] placeholder:text-[#6B7280]"
+            />
+            <button
+              type="submit"
+              disabled={savingApiUrl}
+              className="px-3.5 py-2 rounded-lg text-xs font-medium bg-[#1B1F27] border border-[#343B4A] text-[#F8FAFC] hover:bg-[#222732] disabled:opacity-50 whitespace-nowrap"
+            >
+              {savingApiUrl ? 'Saving...' : 'Save Server URL'}
+            </button>
+          </div>
+          <p className="text-[11px] text-[#9CA3AF] leading-relaxed">
+            GitHub Pages serves static frontend assets only. Leave blank when running on Node.js, or enter your hosted VoiceForge Node.js server URL (with <code className="font-mono text-[#E6E9F0]">ALLOWED_ORIGINS</code> configured) to enable full TTS and DSP remotely.
+          </p>
+        </form>
+
         {health?.error && !isPythonOnline && (
           <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
-            Local Python GPU Check ({new Date(health.lastCheckedAt).toLocaleTimeString()}): {health.error}
+            Backend Status ({new Date(health.lastCheckedAt).toLocaleTimeString()}): {health.error}
           </p>
         )}
       </section>

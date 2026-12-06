@@ -181,11 +181,20 @@ export function DashboardPage() {
           <div>
             <h2 className="text-sm font-semibold text-[#F8FAFC]">System &amp; Accelerator Telemetry</h2>
             <p className="text-xs text-[#9CA3AF]">
-              Source: {hardware?.hostSource === 'python_gpu_server' ? 'Python GPU Host' : 'Node.js Application Server (Real OS Metrics)'}
+              Source:{' '}
+              {hardware?.hostSource === 'python_gpu_server'
+                ? 'Python GPU Host'
+                : health?.nodeServer === 'offline'
+                  ? 'Static Frontend Host (No Node.js API Server Connected)'
+                  : 'Node.js Application Server (Real OS Metrics)'}
             </p>
           </div>
           <span className="text-xs font-mono tabular-nums text-[#9CA3AF]">
-            {hardware ? `${hardware.cpuCores} logical cores` : 'Sampling...'}
+            {hardware
+              ? `${hardware.cpuCores} logical cores`
+              : health?.nodeServer === 'offline'
+                ? 'Server Offline'
+                : 'Sampling...'}
           </span>
         </div>
 
@@ -193,16 +202,36 @@ export function DashboardPage() {
           <TelemetryBar
             icon={Cpu}
             label="CPU Usage"
-            valueText={hardware ? `${hardware.cpuUsagePercent}%` : '—'}
-            subtext={hardware?.cpuModel ? hardware.cpuModel.slice(0, 32) : 'Reading host CPU'}
+            valueText={hardware ? `${hardware.cpuUsagePercent}%` : health?.nodeServer === 'offline' ? 'Offline' : '—'}
+            subtext={
+              hardware?.cpuModel
+                ? hardware.cpuModel.slice(0, 32)
+                : health?.nodeServer === 'offline'
+                  ? 'Connect Node.js API server'
+                  : 'Reading host CPU'
+            }
             percent={hardware?.cpuUsagePercent ?? 0}
+            unavailable={!hardware}
           />
           <TelemetryBar
             icon={HardDrive}
             label="RAM Usage"
-            valueText={hardware ? `${hardware.ramUsedGb} / ${hardware.ramTotalGb} GB` : '—'}
-            subtext={hardware ? `${hardware.ramUsagePercent}% allocated` : 'Reading host RAM'}
+            valueText={
+              hardware
+                ? `${hardware.ramUsedGb} / ${hardware.ramTotalGb} GB`
+                : health?.nodeServer === 'offline'
+                  ? 'Offline'
+                  : '—'
+            }
+            subtext={
+              hardware
+                ? `${hardware.ramUsagePercent}% allocated`
+                : health?.nodeServer === 'offline'
+                  ? 'Connect Node.js API server'
+                  : 'Reading host RAM'
+            }
             percent={hardware?.ramUsagePercent ?? 0}
+            unavailable={!hardware}
           />
           <TelemetryBar
             icon={Server}
