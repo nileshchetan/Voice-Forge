@@ -1,0 +1,6 @@
+{
+  "name": "VoiceForge AI",
+  "description": "Professional AI Voice Production & Transformation Studio supporting Text-to-Speech, Audio-to-Audio Voice Conversion, Emotion Control, Audio Mastering, and Modular Local AI Engine Integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

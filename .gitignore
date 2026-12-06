@@ -1,0 +1,14 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+tmp_uploads/
+python-voice-engine/bin/
+python-voice-engine/models/piper/*.onnx
+python-voice-engine/models/piper/*.onnx.json
+python-voice-engine/models/piper/*.part
+

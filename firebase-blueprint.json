@@ -1,0 +1,270 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Studio user profile metadata isolated per authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "defaultEngine": {
+          "type": "string",
+          "enum": ["cloud_neural", "piper", "openvoice", "xtts", "rvc"]
+        },
+        "defaultLanguage": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "preferredExportFormat": {
+          "type": "string",
+          "enum": ["wav", "mp3", "flac"]
+        },
+        "preferredSampleRate": {
+          "type": "number"
+        },
+        "preferredBitDepth": {
+          "type": "number"
+        },
+        "demoModeEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "displayName", "defaultEngine", "defaultLanguage", "preferredExportFormat", "preferredSampleRate", "preferredBitDepth", "demoModeEnabled", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document storing email and consent records accessible only by the owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "voiceCloningPolicyAccepted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "email", "voiceCloningPolicyAccepted", "createdAt", "updatedAt"]
+    },
+    "StudioProject": {
+      "title": "StudioProject",
+      "description": "A voice production project owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "engine": {
+          "type": "string",
+          "enum": ["cloud_neural", "piper", "openvoice", "xtts", "rvc"]
+        },
+        "language": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "scriptText": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "description", "engine", "language", "scriptText", "status", "createdAt", "updatedAt"]
+    },
+    "VoicePreset": {
+      "title": "VoicePreset",
+      "description": "User-saved voice synthesis, transformation, emotion, and mastering preset.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "engine": {
+          "type": "string",
+          "enum": ["cloud_neural", "piper", "openvoice", "xtts", "rvc"]
+        },
+        "voiceModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "genderTransform": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "pitch": {
+          "type": "number"
+        },
+        "formant": {
+          "type": "number"
+        },
+        "speakingSpeed": {
+          "type": "number"
+        },
+        "primaryEmotion": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "emotionIntensity": {
+          "type": "number"
+        },
+        "tags": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "category", "description", "engine", "voiceModel", "genderTransform", "pitch", "formant", "speakingSpeed", "primaryEmotion", "emotionIntensity", "tags", "createdAt", "updatedAt"]
+    },
+    "AudioHistoryEntry": {
+      "title": "AudioHistoryEntry",
+      "description": "Metadata for generated or converted audio files (never stores raw binary audio).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["tts", "conversion", "effects", "master", "dialogue"]
+        },
+        "engine": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "voiceName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "format": {
+          "type": "string",
+          "enum": ["wav", "mp3", "flac"]
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "sampleRate": {
+          "type": "number"
+        },
+        "storageRef": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "projectId", "title", "kind", "engine", "voiceName", "format", "durationSec", "sampleRate", "storageRef", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user studio preferences and non-PII profile."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Split-collection isolated PII (email and voice cloning consent records)."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/StudioProject" },
+      "description": "User-owned voice production projects."
+    },
+    "/presets/{presetId}": {
+      "schema": { "$ref": "#/entities/VoicePreset" },
+      "description": "User-owned custom voice presets."
+    },
+    "/audioHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/AudioHistoryEntry" },
+      "description": "Metadata records for processed audio outputs."
+    }
+  }
+}

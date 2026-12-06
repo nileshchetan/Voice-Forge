@@ -1,0 +1,276 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidEngine(engine) {
+      return engine is string && engine in ['cloud_neural', 'piper', 'openvoice', 'xtts', 'rvc'];
+    }
+
+    function isValidFormat(fmt) {
+      return fmt is string && fmt in ['wav', 'mp3', 'flac'];
+    }
+
+    function isValidTags(tags) {
+      return tags is list
+        && tags.size() <= 10
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 32));
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'defaultEngine', 'defaultLanguage',
+          'preferredExportFormat', 'preferredSampleRate', 'preferredBitDepth',
+          'demoModeEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'defaultEngine', 'defaultLanguage',
+          'preferredExportFormat', 'preferredSampleRate', 'preferredBitDepth',
+          'demoModeEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == uid && isValidId(data.ownerId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && isValidEngine(data.defaultEngine)
+        && data.defaultLanguage is string && data.defaultLanguage.size() >= 2 && data.defaultLanguage.size() <= 16
+        && isValidFormat(data.preferredExportFormat)
+        && data.preferredSampleRate is number && data.preferredSampleRate in [44100, 48000]
+        && data.preferredBitDepth is number && data.preferredBitDepth in [16, 24]
+        && data.demoModeEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, uid) {
+      return data.keys().hasAll(['ownerId', 'email', 'voiceCloningPolicyAccepted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'voiceCloningPolicyAccepted', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == uid && isValidId(data.ownerId)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.voiceCloningPolicyAccepted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioProject(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'description', 'engine', 'language',
+          'scriptText', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'description', 'engine', 'language',
+          'scriptText', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() <= 500
+        && isValidEngine(data.engine)
+        && data.language is string && data.language.size() >= 2 && data.language.size() <= 16
+        && data.scriptText is string && data.scriptText.size() <= 20000
+        && data.status is string && data.status in ['active', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoicePreset(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'category', 'description', 'engine', 'voiceModel',
+          'genderTransform', 'pitch', 'formant', 'speakingSpeed',
+          'primaryEmotion', 'emotionIntensity', 'tags', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'category', 'description', 'engine', 'voiceModel',
+          'genderTransform', 'pitch', 'formant', 'speakingSpeed',
+          'primaryEmotion', 'emotionIntensity', 'tags', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.description is string && data.description.size() <= 400
+        && isValidEngine(data.engine)
+        && data.voiceModel is string && data.voiceModel.size() >= 1 && data.voiceModel.size() <= 120
+        && data.genderTransform is string && data.genderTransform.size() <= 60
+        && data.pitch is number && data.pitch >= -12 && data.pitch <= 12
+        && data.formant is number && data.formant >= -10 && data.formant <= 10
+        && data.speakingSpeed is number && data.speakingSpeed >= 0.5 && data.speakingSpeed <= 2.0
+        && data.primaryEmotion is string && data.primaryEmotion.size() <= 60
+        && data.emotionIntensity is number && data.emotionIntensity >= 0 && data.emotionIntensity <= 100
+        && isValidTags(data.tags)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAudioHistoryEntry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'projectId', 'title', 'kind', 'engine', 'voiceName',
+          'format', 'durationSec', 'sampleRate', 'storageRef', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'projectId', 'title', 'kind', 'engine', 'voiceName',
+          'format', 'durationSec', 'sampleRate', 'storageRef', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.projectId is string && isValidId(data.projectId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.kind is string && data.kind in ['tts', 'conversion', 'effects', 'master', 'dialogue']
+        && data.engine is string && data.engine.size() >= 1 && data.engine.size() <= 60
+        && data.voiceName is string && data.voiceName.size() >= 1 && data.voiceName.size() <= 120
+        && isValidFormat(data.format)
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 86400
+        && data.sampleRate is number && data.sampleRate in [22050, 24000, 44100, 48000]
+        && data.storageRef is string && data.storageRef.size() >= 1 && data.storageRef.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // User Profiles (non-PII preferences; owner-only access)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidUserProfile(incoming(), userId)
+        && isOwner(userId)
+        && isValidId(userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'defaultEngine', 'defaultLanguage',
+          'preferredExportFormat', 'preferredSampleRate', 'preferredBitDepth',
+          'demoModeEnabled', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId);
+
+      // Isolated PII Subcollection (Master Gate checks parent profile exists)
+      match /private/{docId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(docId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isOwner(userId)
+          && isValidId(userId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedUser()
+          && isValidUserPrivateInfo(incoming(), userId)
+          && isOwner(userId)
+          && isValidId(userId)
+          && docId == 'info'
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'voiceCloningPolicyAccepted', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(docId);
+      }
+    }
+
+    // Studio Projects
+    match /projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(projectId)
+        && isValidStudioProject(incoming())
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidStudioProject(incoming())
+        && isValidId(projectId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Edit active project content
+          (existing().status == 'active'
+            && incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'engine', 'language', 'scriptText', 'updatedAt']))
+          ||
+          // Action 2: Archive active project
+          (existing().status == 'active'
+            && incoming().status == 'archived'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isVerifiedUser() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Custom Voice Presets
+    match /presets/{presetId} {
+      allow get: if isSignedIn() && isValidId(presetId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(presetId)
+        && isValidVoicePreset(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidVoicePreset(incoming())
+        && isValidId(presetId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'description', 'engine', 'voiceModel',
+          'genderTransform', 'pitch', 'formant', 'speakingSpeed',
+          'primaryEmotion', 'emotionIntensity', 'tags', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(presetId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Audio History Metadata (Immutable audit log; create & delete only, references owner's project)
+    match /audioHistory/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidAudioHistoryEntry(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(entryId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

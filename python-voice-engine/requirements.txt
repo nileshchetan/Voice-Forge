@@ -1,0 +1,16 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+python-multipart>=0.0.12
+piper-tts>=1.2.0
+onnxruntime>=1.19.0
+psutil>=6.0.0
+# Optional GPU & RVC v2 voice conversion dependencies:
+# torch>=2.4.0
+# rvc-python>=0.1.5
+# faiss-cpu>=1.8.0
+# librosa>=0.10.2
+# soundfile>=0.12.1
+# pedalboard>=0.9.14
+# pyloudnorm>=0.1.1
+# noisereduce>=3.0.2
